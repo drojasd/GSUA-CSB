@@ -455,3 +455,25 @@ def test_single_basin_has_one_per_cluster_entry():
     assert len(ci.ranges) == 1 and len(ci.estimates) == 1
     assert ci.estimates[0].shape[0] == 50
     assert np.all(ci.kept)
+
+
+def test_n_kept_reported_and_warns_when_below_min_corr_n():
+    # A cost filter leaving fewer than min_corr_n runs: correlation is undefined (all NaN
+    # off-diagonal), a warning fires, and n_kept reports how many survived. OIKOS friction, 2026-12.
+    rng = np.random.default_rng(0)
+    m = UserFunctionModel(
+        func=lambda p, t: np.array([[p[0] * np.exp(-p[1] * t) + p[2] * t + p[3]]]),
+        names=["a", "b", "c", "d"],
+        range=np.array([[0.0, 2.0], [0.0, 1.0], [0.0, 1.0], [0.0, 1.0]]),
+        nominal=np.array([1.0, 0.3, 0.2, 0.1]),
+        domain=np.array([0.0, 10.0]),
+        output_names=["y"],
+    )
+    N = 20
+    T_est = m.nominal[None, :] + 0.02 * rng.standard_normal((N, 4))
+    cost = np.r_[0.001, 0.0012, 0.0015, np.linspace(0.05, 0.5, N - 3)]  # only 3 within rtol 0.1
+    with pytest.warns(UserWarning, match="correlation is undefined"):
+        ia = identifiability_analysis(m, T_est, cost=cost, seed=1)
+    assert ia.n_kept == ia.estimates_used.shape[0] == 3
+    assert ia.correlation_reliable is False
+    assert np.all(np.isnan(ia.correlation[~np.eye(4, dtype=bool)]))

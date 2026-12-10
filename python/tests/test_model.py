@@ -230,3 +230,41 @@ class TestOutputSelection:
                 return np.array([params[0] * 2])
 
         assert Legacy().evaluate(np.array([2.0])) == np.array([4.0])
+
+
+class TestAmbiguousMultiOutputShape:
+    """A 1-D return of length n_outputs (with n_outputs > 1) is ambiguous: it is read as one output
+    sampled at n points, which silently made output selection / output_index a no-op. It must now
+    raise instead (OIKOS friction report, 2026-12)."""
+
+    def test_ambiguous_1d_multioutput_raises(self):
+        m = UserFunctionModel(
+            func=lambda p: np.array([p[0], p[1] ** 2]),
+            names=["p0", "p1"],
+            range=np.array([[0.0, 1.0], [0.0, 1.0]]),
+            output_names=["y0", "y1"],
+        )
+        with pytest.raises(ValueError, match="ambiguous"):
+            m.evaluate(np.array([0.3, 0.4]))
+
+    def test_correct_2d_multioutput_ok(self):
+        m = UserFunctionModel(
+            func=lambda p: np.array([[p[0]], [p[1] ** 2]]),
+            names=["p0", "p1"],
+            range=np.array([[0.0, 1.0], [0.0, 1.0]]),
+            output_names=["y0", "y1"],
+        )
+        np.testing.assert_allclose(m.evaluate(np.array([0.3, 0.4])), [[0.3], [0.16]])
+        m.set_output(1)
+        np.testing.assert_allclose(m.evaluate(np.array([0.3, 0.4])), [[0.16]])
+
+    def test_single_output_1d_timeseries_still_ok(self):
+        m = UserFunctionModel(
+            func=lambda p, t: p[0] * np.exp(-p[1] * t),
+            names=["a", "k"],
+            range=np.array([[0.5, 2.0], [0.1, 1.0]]),
+            domain=np.array([0.0, 5.0]),
+            output_names=["c"],
+        )
+        y = m.evaluate(m.nominal, np.linspace(0, 5, 7))
+        assert y.shape == (7,)

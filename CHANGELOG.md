@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.5.1 (Python) — 2026-12-10
+
+Patch from two friction reports (the digital-twin "OIKOS" project). MATLAB toolbox unchanged (1.19.1).
+
+### Fixed
+
+- **A `UserFunctionModel` whose function returns a 1-D array of length `len(output_names)` (with more
+  than one output) was read as one output sampled at that many points,** silently making output
+  selection and the `output_index` argument a no-op — `sensitivity_analysis(..., output_index=i)`
+  returned identical indices for every output (an undetected error in a downstream project for
+  months). `Model.evaluate` now raises a clear `ValueError` explaining the ambiguity and the
+  expected `(n_outputs, n_points)` shape (e.g. `(n, 1)` for one scalar per output).
+
+### New
+
+- **`IdentifiabilityResult.n_kept`** — the number of estimates that fed the final statistics
+  (`estimates_used.shape[0]`), after cost filtering, dominant-cluster restriction and outlier
+  removal. Below `min_corr_n` the correlation is undefined and `correlation_reliable` is `False`
+  (already warned since 0.5.0). The `cost_rtol` docstring now notes that noiseless synthetic data
+  often keeps too few runs under the default 10% window — prefer `cost_method="gap"` or a larger
+  `cost_rtol` there.
+
 ## 1.19.1 (MATLAB) — 2026-11-15
 
 Patch: an example still used the pre-v1.18 `margin` convention, plus citation and provenance

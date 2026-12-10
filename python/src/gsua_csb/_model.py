@@ -255,7 +255,17 @@ class Model(ABC):
             time-series model, (n_outputs, len(xdata)) for multi-output, or ``(1,)``/scalar for a
             domain-less model. When :attr:`output` is set, the output axis is reduced accordingly.
         """
-        return self._select(self._evaluate(params, xdata))
+        y = self._evaluate(params, xdata)
+        n_out = len(self.output_names)
+        if n_out > 1 and np.ndim(y) == 1 and np.shape(y)[0] == n_out:
+            raise ValueError(
+                f"the model function returned a 1-D array of length {n_out}; for a "
+                f"{n_out}-output model that is ambiguous -- it is read as ONE output sampled at "
+                f"{n_out} points, so output selection and the output_index argument of "
+                f"sensitivity_analysis / uncertainty_analysis are silently ignored. Return shape "
+                f"(n_outputs, n_points) instead, e.g. ({n_out}, 1) for one scalar per output."
+            )
+        return self._select(y)
 
     def _evaluate(self, params: NDArray[np.float64], xdata: ArrayLike | None = None) -> NDArray[np.float64]:
         """Evaluate the model, ignoring :attr:`output`. Implemented by concrete classes.

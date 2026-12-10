@@ -268,6 +268,9 @@ class IdentifiabilityResult:
             When ``cluster.num_clusters > 1`` this holds the DOMINANT basin's points only, so a
             band built from it is conditional on that basin; use ``cluster.labels`` to build
             per-basin bands instead.
+        n_kept: Number of estimates that fed the final statistics (= ``estimates_used.shape[0]``),
+            after fit-quality filtering, dominant-cluster restriction and outlier removal. Below
+            ``min_corr_n`` the correlation is not reliable (see ``correlation_reliable``).
     """
 
     names: list[str]
@@ -284,6 +287,14 @@ class IdentifiabilityResult:
     """Which interval-width term the ``index`` used: ``"spread"`` (estimate 2.5-97.5 percentile range
     over the original prior range, the default) or ``"ci"`` (legacy: median-CI width over the original
     range)."""
+
+    @property
+    def n_kept(self) -> int:
+        """Number of estimates that fed the final statistics (``estimates_used.shape[0]``) -- the
+        count after fit-quality filtering, dominant-cluster restriction and outlier removal. When
+        this is below ``min_corr_n``, ``correlation_reliable`` is ``False`` and ``correlation`` is
+        all ``NaN`` off the diagonal."""
+        return int(self.estimates_used.shape[0])
 
 
 def _summary_stats(
@@ -388,7 +399,10 @@ def identifiability_analysis(
             can keep everything if costs form a smooth continuum. See the module docstring.
         cost_rtol: Relative tolerance above the best cost for ``cost_method="rtol"``. Default 0.1
             (10%, matching this package's other margin-normalized-cost conventions). Ignored for
-            ``cost_method="gap"``.
+            ``cost_method="gap"``. On noiseless synthetic data the best cost can sit orders of
+            magnitude below the rest, so a 10% window keeps very few runs -- sometimes fewer than
+            ``min_corr_n``, which leaves ``correlation`` undefined (all NaN) and ``index`` on the
+            interval-width term alone. Prefer ``cost_method="gap"`` or a larger ``cost_rtol`` there.
         cost_atol: Absolute tolerance added to the ``"rtol"`` threshold, so the filter doesn't
             become vacuously strict when the best cost is at or near zero (e.g. a synthetic,
             noiseless fit). Ignored for ``cost_method="gap"``.
